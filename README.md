@@ -52,13 +52,41 @@ services, no build step to run first.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on port 5173 |
-| `npm test` | Vitest: engine conventions, coach algorithms, coach stability, and UI-logic guards |
+| `npm test` | Vitest: engine conventions, coach algorithms, coach stability, UI-logic guards |
 | `npm run typecheck` | TypeScript, strict, no emit |
-| `npm run build` | Type-check, then a production bundle in `dist/` |
+| `npm run build` | Type-check, then a production bundle plus the service worker, in `dist/` |
 | `npm run preview` | Serve the built `dist/` locally |
+| `npm run icons` | Redraw the app icons from `scripts/make-icons.py` |
 
 `dist/` is built with relative asset paths, so it can be served from any
-directory — no domain-root assumption.
+directory — no domain-root assumption. That is what lets the same build work at
+`/cube-quest/` on GitHub Pages, from a folder on disk, or inside a native
+wrapper later.
+
+## What is where
+
+```
+index.html            page shell, icons, iOS standalone tags
+vite.config.ts        build, chunking, PWA manifest and precache rules
+public/               generated app icons (see scripts/make-icons.py)
+scripts/make-icons.py draws the icons; run with `npm run icons`
+
+src/
+  main.tsx            mounts the app, registers the service worker
+  App.tsx             layout, keyboard handling, the piece-finder game
+  store.ts            all app state (zustand) and localStorage persistence
+  styles.css          the whole stylesheet; media queries live at the bottom
+  viewer.ts           which physical face counts as "front" right now
+  viewControls.ts     camera rotation from the ⟲ ⟳ buttons
+  turnQueue.ts        plays queued turns one at a time
+  dragPick.ts         turns a drag gesture into a move
+  fit.ts              scales the cube to fit the viewport
+  nextTurn.ts         the single source of "what to do next"
+  validate.ts         is a hand-entered cube legal and solvable?
+  components/         Cube3D, CoachPanel, MovePad, LessonPanel,
+                      NextTurnBadge, CubeInput, PieceFinder, DemoMode
+  lib/cube/           the solving brain — see below
+```
 
 ## Features
 
@@ -120,6 +148,9 @@ Everything lives in `src/lib/cube/`:
 | `frame.ts` | View frames: the physical cube never rotates; a frame maps it to what you see. The `x2` flip composes the frame rather than turning anything. |
 | `phases.ts` | The coach brain: stage/phase definitions, verified algorithms, and the step-by-step planner (`analyze`). |
 | `search.ts` | BFS helpers used to generate verified insert/extraction tables. |
+
+Nothing in `src/lib/cube/` imports React or touches the DOM, which is why the
+coach can be driven headlessly in tests exactly as the app drives it.
 
 ### How solving works
 
@@ -237,3 +268,26 @@ All algorithms are regression-tested (`coach.test.ts`):
 - **Viewer orientation** (`src/viewer.ts`): the camera decides which physical
   face counts as "front", and every instruction is translated through it, so
   `U D F B R L` and the coach's words always mean the side you can actually see.
+- **One source for the next turn** (`src/nextTurn.ts`): the coach panel, the
+  move pad and the badge on the cube all read from `useNextTurn`. They used to
+  each work it out, which is how the badge and the highlighted button could
+  disagree. Its pure half, `nextTurnOf`, is what the tests drive.
+- **Fitting the cube** (`src/fit.ts`): a perspective camera's field of view is
+  vertical, so a tall narrow screen shows far less width than height. The cube
+  is scaled to whichever axis is tighter, and drag hits are un-scaled before
+  they are snapped to a cubie.
+
+## Tests
+
+`npm test` — 63 across 10 files. The ones worth knowing about:
+
+| File | What it protects |
+| --- | --- |
+| `engine.test.ts` | Move conventions, checked against the independent `cubejs` implementation. |
+| `coach.test.ts` | Each algorithm does what it claims and preserves what it should. |
+| `stability.test.ts` | Drives the coach the way the app does — one turn at a time — and asserts it always finishes, never undoes itself, never revisits a position, and wastes almost no turning. |
+| `nextTurn.test.ts` | The learner is never left without an instruction on screen. |
+| `simplify.test.ts` | Cancelling turns never changes what a sequence does to the cube. |
+| `fit.test.ts` | The cube fits the viewport, and a drag still picks the same move once it is scaled. |
+| `validate.test.ts` | A hand-entered cube is accepted only if it is genuinely solvable. |
+| `gen-inserts.test.ts` | Regenerates the corner-insert table by search, so the hardcoded one stays honest. |
