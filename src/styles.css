@@ -20,10 +20,27 @@
 }
 
 * { box-sizing: border-box; }
+/* Dragging a row of the cube, or jabbing the same button repeatedly, should
+   never select text or raise iOS's copy/define bubble. Prose stays selectable. */
+button,
+kbd,
+.cube-stage,
+.paint-stage,
+.stage-list,
+.movepad,
+.next-turn {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+canvas { touch-action: none; }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
   overflow: hidden;
+  /* installed as an app there is no browser to pull-to-refresh or rubber-band
+     against, and doing either mid-solve just looks broken */
+  overscroll-behavior: none;
   font-family: var(--font);
   color: var(--text);
   font-size: 18px;
@@ -66,7 +83,11 @@ kbd {
   flex-direction: column;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 16px 22px 14px;
+  /* env(safe-area-inset-*) is 0 in a browser and non-zero once installed on a
+     phone with a notch or a home indicator */
+  padding:
+    max(16px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
   gap: 12px;
 }
 
@@ -837,7 +858,12 @@ button {
 
 @media (max-width: 560px) {
   body { font-size: 16px; }
-  .app { padding: 12px 14px 20px; gap: 10px; }
+  .app {
+    padding:
+      max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+      max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    gap: 10px;
+  }
   .brand { gap: 10px; }
   .brand-logo { font-size: 27px; }
   .brand h1 { font-size: 21px; }

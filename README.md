@@ -19,6 +19,26 @@ the **Edge Spinner** and Niklas the **Corner Swapper**. Names live in
 Every push to `main` runs the tests and, if they pass, deploys to the page
 above (`.github/workflows/deploy.yml`).
 
+## Install it as an app
+
+It is a PWA, so it installs on a Mac and on Android with a real icon, its own
+window and no browser chrome, and it keeps working with no internet at all.
+There is no store, no account and nothing to pay.
+
+| Where | How |
+| --- | --- |
+| **Mac** | Open the page in Chrome or Edge → the **install icon** in the address bar (or ⋮ → *Cast, save and share* → *Install page as app*). Safari 17+: *File → Add to Dock*. |
+| **Android** | Open in Chrome → **Install app** in the ⋮ menu, or the *Add to home screen* prompt. |
+| **iPhone/iPad** | Safari → Share → *Add to Home Screen*. |
+
+Everything is precached on first visit (~1.3 MB, mostly three.js), so after that
+it launches offline. Updates download in the background and are picked up the
+next time it is opened — never as a reload dropped on a child mid-solve.
+
+App icons are generated, not hand-drawn binaries: `npm run icons` redraws them
+from `scripts/make-icons.py`, including the Android maskable variant that keeps
+the cube inside the safe area launchers crop to.
+
 ## Quick start
 
 ```bash
