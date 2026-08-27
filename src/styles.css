@@ -402,7 +402,7 @@ button {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
   }
-  .cube-stage { min-height: 62vh; }
+  .cube-stage { min-height: min(62vh, 88vw); }
   .side-col { overflow: visible; padding-right: 0; }
 }
 
@@ -426,7 +426,7 @@ button {
     font-size: 14px;
     white-space: nowrap;
   }
-  .cube-stage { min-height: 48vh; }
+  .cube-stage { min-height: min(48vh, 96vw); }
   .movepad-row { gap: 6px; }
   .move-btn { min-width: 0; flex: 1 1 auto; height: 44px; font-size: 14px; padding: 0 8px; }
   .move-btn.prime { flex: 0 0 auto; min-width: 34px; padding: 0 6px; font-size: 17px; }
