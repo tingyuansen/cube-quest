@@ -119,7 +119,16 @@ export default function CoachPanel() {
             )}
             {hintLevel >= 3 && nextTurn && (
               <p className="move-note">
-                ➡️ <b>{nextTurn.word}</b> — {describeMoveViewer(nextTurn.move)}
+                ➡️{' '}
+                {nextTurn.kind === 'rotation' ? (
+                  <>
+                    <b>{nextTurn.main}</b> — {nextTurn.detail}
+                  </>
+                ) : (
+                  <>
+                    <b>{nextTurn.word}</b> — {describeMoveViewer(nextTurn.move)}
+                  </>
+                )}
               </p>
             )}
           </div>

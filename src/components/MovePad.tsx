@@ -21,8 +21,10 @@ export default function MovePad() {
   const frozen = useCubeStore((s) => s.solved && s.earnedSolve);
   const lastMove = useCubeStore((s) => s.lastMove);
   // matching the full move (not just the face) means the ↺ button lights up
-  // when the coach wants an anti-clockwise turn
-  const suggested = useNextTurn()?.move ?? null;
+  // when the coach wants an anti-clockwise turn. A whole-cube rotation has no
+  // button here, so nothing is highlighted for it.
+  const next = useNextTurn();
+  const suggested = next?.kind === 'turn' ? next.move : null;
 
   return (
     <div className="movepad">

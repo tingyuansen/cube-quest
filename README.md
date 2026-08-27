@@ -32,7 +32,7 @@ services, no build step to run first.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on port 5173 |
-| `npm test` | Vitest: engine conventions, coach algorithms, and the coach-stability suite |
+| `npm test` | Vitest: engine conventions, coach algorithms, coach stability, and UI-logic guards |
 | `npm run typecheck` | TypeScript, strict, no emit |
 | `npm run build` | Type-check, then a production bundle in `dist/` |
 | `npm run preview` | Serve the built `dist/` locally |
@@ -50,9 +50,10 @@ directory — no domain-root assumption.
 - **Gentle coach** — watches your turns, cheers when a step is finished, and
   nudges kindly when you wander off.
 - **Graduated hints** — *Why?* (the idea) → *What now?* (what to do next) →
-  *Show me* (the exact turn). *Show me* puts the turn, and a button that plays
-  it, **on the cube itself** — so on a phone you never scroll away from the
-  thing you are watching.
+  *Show me* (the exact turn). *Show me* puts the next thing to do, and a **Do
+  it** button that plays it, **on the cube itself** — so on a phone you never
+  scroll away from the thing you are watching. It covers *Turn it over* too,
+  which is a whole-cube rotation rather than a face turn.
 - **Viewer-relative language** — the coach says "the front side", meaning the
   side you are actually looking at. Spin the cube and the words follow.
 - **Watch me solve it** — the coach plays the whole solve, one turn at a time.
