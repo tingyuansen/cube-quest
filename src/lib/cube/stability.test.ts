@@ -7,7 +7,7 @@
 // and then, looking at the half-finished state, suggested undoing it — forever.
 // These tests drive the coach exactly the way the app does.
 // ---------------------------------------------------------------------------
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { applyAlg, randomScramble, solvedState, stateHash } from './engine';
 import { analyze, cubeSolved, STAGE_SOLVED, STAGE_ORDER } from './phases';
 import type { StageId } from './phases';
@@ -130,56 +130,57 @@ function play(scramble: string, interfereEvery = 0, budget = 700): Run {
 describe('the coach does not argue with itself', () => {
   const TRIALS = 25;
 
-  it('solves every scramble when its plans are followed', () => {
-    const failures: string[] = [];
+  // Every assertion below looks at the same set of solves. Running a fresh
+  // batch per assertion did the same expensive work four times over, which on
+  // a slow runner blocked the worker's event loop long enough for vitest's own
+  // heartbeat to time out — all tests passing, whole run reported as failed.
+  const clean: Run[] = [];
+  const interrupted: Run[] = [];
+
+  beforeAll(async () => {
     for (let i = 0; i < TRIALS; i++) {
-      const scramble = randomScramble().join(' ');
-      const run = play(scramble);
-      if (!run.solved) failures.push(`${scramble} -> stopped at ${run.stoppedAt} after ${run.turns} turns`);
+      clean.push(play(randomScramble().join(' ')));
+      interrupted.push(play(randomScramble().join(' '), 40, 400));
+      // hand the event loop back between solves so the worker stays responsive
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
+  }, 240_000);
+
+  it('solves every scramble when its plans are followed', () => {
+    const failures = clean
+      .filter((r) => !r.solved)
+      .map((r) => `stopped at ${r.stoppedAt} after ${r.turns} turns`);
     expect(failures).toEqual([]);
-  }, 120_000);
+  });
 
   it('never suggests a turn and then immediately undoes it', () => {
     // A handful at plan boundaries is tolerable; the bug this guards against
     // produced hundreds, and never terminated.
-    const offenders: string[] = [];
-    let total = 0;
-    for (let i = 0; i < TRIALS; i++) {
-      const run = play(randomScramble().join(' '));
-      total += run.undoPairs.length;
-      if (run.undoPairs.length > 3) offenders.push(run.undoPairs.join(', '));
-    }
+    const offenders = clean.filter((r) => r.undoPairs.length > 3).map((r) => r.undoPairs.join(', '));
     expect(offenders).toEqual([]);
+    const total = clean.reduce((n, r) => n + r.undoPairs.length, 0);
     expect(total).toBeLessThanOrEqual(TRIALS); // at most ~1 per solve on average
-  }, 120_000);
+  });
 
   it('does not wander back through positions it has already been in', () => {
-    let revisits = 0;
-    for (let i = 0; i < TRIALS; i++) revisits += play(randomScramble().join(' ')).revisits;
+    const revisits = clean.reduce((n, r) => n + r.revisits, 0);
     expect(revisits).toBeLessThanOrEqual(TRIALS * 2);
-  }, 120_000);
+  });
 
   it('solves in a sane number of turns', () => {
-    let total = 0;
-    let worst = 0;
-    for (let i = 0; i < TRIALS; i++) {
-      const run = play(randomScramble().join(' '));
-      total += run.turns;
-      worst = Math.max(worst, run.turns);
-    }
+    const total = clean.reduce((n, r) => n + r.turns, 0);
+    const worst = clean.reduce((n, r) => Math.max(n, r.turns), 0);
     // layer-by-layer is normally 100-150 turns; this catches the coach
     // silently regressing into taking the scenic route
     expect(total / TRIALS).toBeLessThan(200);
     expect(worst).toBeLessThan(280);
-  }, 120_000);
+  });
 
   it('keeps making progress after the learner turns a face of their own', () => {
     // Not a promise to finish — a learner who keeps interrupting can outpace
     // any repair — but the coach must never lock up or run out of ideas.
-    for (let i = 0; i < TRIALS; i++) {
-      const run = play(randomScramble().join(' '), 40, 400);
+    for (const run of interrupted) {
       expect(run.stoppedAt === 'solved' || run.stoppedAt === 'budget').toBe(true);
     }
-  }, 180_000);
+  });
 });

@@ -79,9 +79,13 @@ describe('algorithm facts (regression, frame-aware)', () => {
 });
 
 describe('whole-coach fuzz: solve random scrambles', () => {
-  it('solves 40 random scrambles within a move budget', () => {
+  it('solves 40 random scrambles within a move budget', async () => {
     const failures: string[] = [];
     for (let trial = 0; trial < 40; trial++) {
+      // hand the event loop back between scrambles: this loop is heavy enough
+      // that holding it for the whole run starves vitest's own heartbeat on a
+      // slow CI runner, which fails the run even though every test passed
+      await new Promise((resolve) => setTimeout(resolve, 0));
       const scramble = randomScramble().join(' ');
       const state = applyAlg(solvedState(), scramble);
       // Drive the coach one step at a time (as the app does): analyze, then
