@@ -32,7 +32,7 @@ services, no build step to run first.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on port 5173 |
-| `npm test` | Vitest: engine, coach, and algorithm regression tests |
+| `npm test` | Vitest: engine conventions, coach algorithms, and the coach-stability suite |
 | `npm run typecheck` | TypeScript, strict, no emit |
 | `npm run build` | Type-check, then a production bundle in `dist/` |
 | `npm run preview` | Serve the built `dist/` locally |
@@ -42,30 +42,34 @@ directory — no domain-root assumption.
 
 ## Features
 
-- **Playable 3D cube** — drag a row to turn it, drag the background to orbit,
-  click a piece to identify it.
-- **Layer-by-Layer curriculum** — 9 stages (daisy → flip → white cross →
-  corners → middle layer → yellow cross/edges/corners), each one a single idea.
-- **Gentle coach** — watches your moves, praises stage completions, and nudges
-  kindly when you explore off-path.
+- **Playable 3D cube** — drag a row to turn it, drag the dark background to spin
+  the view.
+- **Nine steps, one idea each** — *The flower · Turn it over · White cross ·
+  White corners · Middle row · Yellow plus · Match the sides · Corners home ·
+  Last twists*. They are listed as **Your quest** and tick off as you clear them.
+- **Gentle coach** — watches your turns, cheers when a step is finished, and
+  nudges kindly when you wander off.
 - **Graduated hints** — *Why?* (the idea) → *What now?* (what to do next) →
   *Show me* (the exact turn). *Show me* puts the turn, and a button that plays
   it, **on the cube itself** — so on a phone you never scroll away from the
   thing you are watching.
-- **Viewer-relative language** — the coach says "the front face", meaning the
-  face you are actually looking at. Spin the cube and the words follow.
-- **Demo mode** — watch the coach solve the whole cube, one move at a time.
-- **Piece finder** — click-to-find challenges that build piece recognition.
-- **Cube input** — paint your real cube's stickers **directly onto the 3D cube**:
-  pick a colour, click stickers, and jump between sides with the face rail (which
-  also counts what's left on each). The six centres are pre-set and locked — on a
-  real cube they never move, so they're your compass. The app validates colour
-  counts, piece uniqueness, and both parities before coaching you.
-- **Move pad + keyboard** — every face turns either way by click or by
-  `U D F B R L` (hold Shift for a counter-clockwise turn); `Space` follows the
-  coach; `←` `→` spin the view. One press is always exactly **one quarter turn**
-  — plans containing `F2` are stepped as `F`, `F` so what you see matches what
-  you pressed.
+- **Viewer-relative language** — the coach says "the front side", meaning the
+  side you are actually looking at. Spin the cube and the words follow.
+- **Watch me solve it** — the coach plays the whole solve, one turn at a time.
+- **Find the piece** — click-to-find challenges that build piece recognition.
+- **My own cube** — paint your real cube's stickers **directly onto the 3D cube**:
+  pick a colour, tap stickers, and use *Go to a side* to swing the camera round
+  (it also counts what is still unpainted on each side). The six centres are
+  filled in and locked — on a real cube they never move, so they are your
+  compass. Colour counts, piece uniqueness and both parities are all checked
+  before coaching starts.
+- **Works on a phone** — the layout follows the shape of the screen, including a
+  phone held sideways, and *My own cube* goes full-screen there.
+- **Move pad + keyboard** — every side turns either way, by click or by
+  `U D F B R L` (hold Shift for the other way); `Space` plays the coach's next
+  turn; `←` `→` spin the view. One press is always exactly **one quarter turn** —
+  a plan containing `F2` is stepped as `F`, `F`, so what you see matches what you
+  pressed.
 - **Progress persistence** — cube state, hint level, and lesson progress survive
   reloads (localStorage).
 - Dark, sleek, glass-panel UI with violet→cyan accents; respects
@@ -75,14 +79,15 @@ directory — no domain-root assumption.
 
 | Action | Input |
 | --- | --- |
-| Turn a face | drag that row on the cube, or use the move pad |
-| Turn it the other way | the `↺` button, or Shift + the letter |
-| Face moves by key | `U` `D` `F` `B` `R` `L` — relative to the face you see |
-| Follow the coach | `Space`, or "Show next move" |
-| Spin the view | drag the background, `←` `→`, or the ⟲ ⟳ buttons |
-| Hint depth | the Concept / Specific / Show me buttons |
-| Paint a sticker (input) | click it on the cube; `1`–`6` pick a colour |
-| Undo | `↩ Undo` in the coach panel |
+| Turn a side | drag that row on the cube, or the move pad |
+| Turn it the other way | the `↺` button beside it, or Shift + the letter |
+| Turns by key | `U` `D` `F` `B` `R` `L` — the side you can see, not a fixed face |
+| Play the coach's turn | `Space`, **Show me the next turn**, or **Do it** on the cube |
+| Spin the view | drag the dark background, `←` `→`, or the ⟲ ⟳ buttons |
+| Hints | **Why?** · **What now?** · **Show me** |
+| Paint a sticker | tap it on the cube; `1`–`6` pick a colour |
+| Take a turn back | **↩ Go back** in the coach panel |
+| Mix / restart | **Mix it up** (new scramble) · **Start over** (back to finished) |
 
 ## The solving brain
 
@@ -91,17 +96,27 @@ Everything lives in `src/lib/cube/`:
 | File | Purpose |
 | --- | --- |
 | `engine.ts` | Pure 54-sticker cube state, WCA move conventions (verified against `cubejs`), rotations, piece readers. |
-| `frame.ts` | View frames: the physical cube never rotates; a frame maps it to what you see. Algorithm sequences may contain rotations (x2, y2) which compose the frame. |
+| `frame.ts` | View frames: the physical cube never rotates; a frame maps it to what you see. The `x2` flip composes the frame rather than turning anything. |
 | `phases.ts` | The coach brain: stage/phase definitions, verified algorithms, and the step-by-step planner (`analyze`). |
 | `search.ts` | BFS helpers used to generate verified insert/extraction tables. |
 
 ### How solving works
 
-The fixed-orientation scheme builds the white cross and corners on the top
-(`U`), flips the whole view with an `x2` frame change, then runs the classic
-"white down, yellow up" beginner method. All colour checks are **frame-aware**:
-they read the centre colours from the current view rather than hardcoding
-face→colour, so the same predicates work before and after the flip.
+*The flower* gathers the four white edges around the yellow centre on the
+**bottom** of the view — each one is lifted to the top, where it can travel
+anywhere, then dropped straight down. Side colours are ignored at this point; it
+is purely a staging step (`daisySolved` only asks that all four bottom edge slots
+hold a white edge, white outward).
+
+*Turn it over* is an `x2` **frame** change, not a move: the cube itself is
+untouched, only the way we look at it. That brings the finished flower to the
+top, where *White cross* spins each petal over its matching centre and drops it
+with a double turn. From there the white side is underneath and the classic
+"white down, yellow up" beginner method runs unchanged.
+
+All colour checks are **frame-aware**: they read centre colours from the current
+view rather than hardcoding face→colour, so the same predicates work before and
+after the flip.
 
 ### Why the coach does not go in circles
 
@@ -134,19 +149,20 @@ these fixes that harness deadlocked on every scramble.
 
 All algorithms are regression-tested (`coach.test.ts`):
 
-- yellow-cross `F R U R' U' F'` preserves the first two layers
-- Sune cycles three U edges fixing UF
-- Niklas cycles three U corners fixing URF
-- middle inserts are classic 8-movers; the back-slot versions are the front
-  ones mirrored (F↔B, R↔L) rather than `y2 … y2`, so no plan spins the whole
-  cube mid-trick
+- the Cross Maker `F R U R' U' F'` preserves the first two layers
+- the Edge Spinner (Sune) cycles three top edges, fixing UF
+- the Corner Swapper (Niklas) cycles three top corners, fixing URF
+- the Drawer Trick inserts are classic 8-movers; the back-slot versions are the
+  front ones mirrored (F↔B, R↔L) rather than `y2 … y2`, so no plan spins the
+  whole cube mid-trick
 - the whole-coach fuzz solves 40 random scrambles end-to-end, asserting that
   finished stages never regress
 
 ## Architecture notes
 
 - **State** (`src/store.ts`, zustand): `physical` (an immutable `Uint8Array`),
-  `frame`, `flipped`, the `completed` stage set, move `history`, and the current
+  `frame`, `flipped`, the `completed` stage set, move `history`, `hintLevel`,
+  `earnedSolve` (only a solve you worked for gets the fanfare) and the current
   `CoachStep`, persisted to localStorage.
 - **Turn queue** (`src/turnQueue.ts`): every move — drag, move pad, keyboard,
   coach, demo — is queued and played one at a time, so animations never
@@ -162,9 +178,13 @@ All algorithms are regression-tested (`coach.test.ts`):
   context), so the turn queue can never deadlock. The
   cube-input preview mounts the same component with `interactive={false}`, so it
   never registers a turn handler or touches the viewer orientation.
-- **Coach pacing**: `analyze(view, flipped, completed)` returns the next
-  suggestion; multi-move suggestions are stepped through **one move at a time**
-  via `pendingSeq`/`pendingIndex`, so the learner sees each turn land. Stages
-  already finished are latched in `completed` and never re-analyzed.
+- **Coach pacing**: `analyze(view, flipped, completed, preferPhaseId)` returns
+  the next suggestion; multi-turn suggestions are stepped through **one quarter
+  turn at a time** via `pendingSeq`/`pendingIndex`, so the learner sees each turn
+  land. Finished stages are latched in `completed` so the coach does not panic
+  during the last step, which takes the lower layers apart on purpose — but a
+  latch that leads to a dead end is dropped and the stage re-opened, so a learner
+  who breaks something already finished still gets it repaired.
 - **Viewer orientation** (`src/viewer.ts`): the camera decides which physical
-  face counts as "front", and every instruction is translated through it.
+  face counts as "front", and every instruction is translated through it, so
+  `U D F B R L` and the coach's words always mean the side you can actually see.

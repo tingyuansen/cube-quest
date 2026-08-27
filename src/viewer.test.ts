@@ -34,7 +34,7 @@ describe('viewer orientation', () => {
 
   it('describeMoveViewer uses viewer words', () => {
     updateViewer({ x: -4.6, y: 4.2, z: -4.8 }, { x: -0.72, y: 0, z: 0.69 }, { x: 0, y: 1, z: 0 });
-    expect(describeMoveViewer('F')).toBe('turn the back face clockwise');
-    expect(describeMoveViewer('U')).toBe('turn the top face clockwise');
+    expect(describeMoveViewer('F')).toBe('turn the back side this way');
+    expect(describeMoveViewer('U')).toBe('turn the top side this way');
   });
 });

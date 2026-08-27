@@ -35,7 +35,7 @@ export default function MovePad() {
                 className={`move-btn${suggested === face ? ' suggested' : ''}`}
                 disabled={frozen}
                 onClick={() => requestMove(face)}
-                title={`Turn the ${key} face clockwise (${face})`}
+                title={`Turn the ${key} side this way (${face})`}
               >
                 {name}
               </button>
@@ -43,8 +43,8 @@ export default function MovePad() {
                 className={`move-btn prime${suggested === `${face}'` ? ' suggested' : ''}`}
                 disabled={frozen}
                 onClick={() => requestMove(`${face}'`)}
-                title={`Turn the ${key} face counter-clockwise (${face}')`}
-                aria-label={`Turn the ${key} face counter-clockwise`}
+                title={`Turn the ${key} side the other way (${face}')`}
+                aria-label={`Turn the ${key} side the other way`}
               >
                 ↺
               </button>
@@ -59,7 +59,7 @@ export default function MovePad() {
           </span>
         ) : (
           <span>
-            Click a face to turn it, <kbd>↺</kbd> for the other way, or drag a row on
+            Click a side to turn it, <kbd>↺</kbd> for the other way, or drag a row on
             the cube.
           </span>
         )}

@@ -29,7 +29,12 @@ export default function LessonPanel() {
       </p>
       <ol className="stage-list">
         {STAGE_ORDER.map((id, i) => {
-          const done = solved || (id !== 'daisy' && id !== 'flip' && completed.has(id));
+          // The flower and the flip are never recorded in `completed` — one is
+          // a staging step and the other only changes the view — so they were
+          // the two steps that could never be ticked off. Having walked past a
+          // step is proof enough that it is done.
+          const walkedPast = currentIdx >= 0 && i < currentIdx;
+          const done = solved || walkedPast || completed.has(id);
           const active = !solved && i === currentIdx;
           return (
             <li

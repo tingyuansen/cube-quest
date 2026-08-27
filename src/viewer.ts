@@ -132,11 +132,11 @@ export function translateToViewer(text: string): string {
   });
 }
 
-/** Human description of a move in viewer terms, e.g. "R" -> "turn the right face clockwise". */
+/** Human description of a move in viewer terms, e.g. "R" -> "turn the right side this way". */
 export function describeMoveViewer(move: string): string {
   const face = move[0] as FaceName;
   const name = faceWord(face);
-  if (move.length === 2 && move[1] === '2') return `turn the ${name} face twice`;
-  if (move.endsWith("'")) return `turn the ${name} face counter-clockwise`;
-  return `turn the ${name} face clockwise`;
+  if (move.length === 2 && move[1] === '2') return `turn the ${name} side twice`;
+  if (move.endsWith("'")) return `turn the ${name} side the other way`;
+  return `turn the ${name} side this way`;
 }

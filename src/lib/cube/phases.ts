@@ -304,7 +304,7 @@ export const ALGS = {
   // middle-layer inserts (classic, white-face-safe)
   insertRight: "U R U' R' U' F' U F",
   insertLeft: "U' L' U L U F U' F'",
-  // back slots: the same trick with the cube turned around (y2 mid-sequence)
+  // back slots: the same trick, mirrored to the back
   /* The back slots used to be written as "y2 <front alg> y2" — spinning the
      whole cube twice per insert, which is disorienting to watch and made every
      insert two steps longer. These are the same algorithms with F<->B and
@@ -463,7 +463,7 @@ function daisyUpPhase(edgeKey: string): PhaseDef {
       return `Look for the little piece that is white on one side and ${label} on the other. It is ${describePos(at)}. Let's bring it to the top with the white side pointing at the sky.`;
     },
     concept:
-      'We are making a flower on top: a yellow middle with four white petals around it. It does not matter yet which way the other colours point. The top is just a waiting room — from up here, a piece can travel anywhere it needs to go.',
+      'We are making a flower on the bottom of the cube: a yellow middle with four white petals around it. Each white piece goes up to the top first, because from up there it can travel anywhere, and then drops straight down into the flower. It does not matter yet which way the other colours point.',
     specific: (s, c) => {
       const at = pieceAt(s, c.targetKey!);
       if (at.y === 0) return `It is in the middle row, ${describePos(at)}. Turn that side to lift it up.`;
@@ -876,12 +876,12 @@ function flipPhase(): PhaseDef {
   return {
     id: 'flip',
     stage: 'flip',
-    title: 'Flip the cube over',
+    title: 'Turn the cube over',
     instruction: () =>
-      `The white side is all done! Now we turn the whole cube upside down, so white is safely underneath and yellow is on top. Watch — it does it for you.`,
+      `Your flower is finished — but it is on the bottom where you cannot see it! Let's turn the whole cube over so the flower is on top. Watch: it does it for you.`,
     concept:
-      'Turning the cube over does not change it one bit — it is the same cube, you are just holding it a new way. The white side is finished, so we tuck it underneath and keep it safe. From now on we build on the yellow side, which is facing you at the top.',
-    specific: () => `Turn the whole cube upside down, so white is underneath.`,
+      'Turning the cube over does not change it one bit — it is the same cube, you are just holding it a new way. The flower is easier to work with where you can see it, and once the white pieces drop down into place from up here, the white side ends up safely underneath for the rest of the quest.',
+    specific: () => `Turn the whole cube over, so the flower comes up to the top.`,
     // The flip phase only exists in the normal frame; it completes when the
     // app performs the rotation and switches to the flipped frame.
     done: () => false,
