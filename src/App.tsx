@@ -7,6 +7,7 @@ import LessonPanel from './components/LessonPanel';
 import PieceFinder, { pickTarget, checkClick } from './components/PieceFinder';
 import DemoMode from './components/DemoMode';
 import CubeInput from './components/CubeInput';
+import NextTurnBadge from './components/NextTurnBadge';
 import { pieceAt } from './lib/cube/phases';
 import { rotateView } from './viewControls';
 import { getViewerState } from './viewer';
@@ -137,6 +138,7 @@ export default function App() {
               <button className="view-btn" onClick={() => rotateView(0.5)} title="Rotate view left">⟲</button>
               <button className="view-btn" onClick={() => rotateView(-0.5)} title="Rotate view right">⟳</button>
             </div>
+            <NextTurnBadge />
             <div className="cube-tip">drag a row to turn it · drag the dark part to spin it round</div>
           </div>
           <MovePad />

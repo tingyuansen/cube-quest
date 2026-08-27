@@ -125,9 +125,8 @@ export default function CubeInput({ onClose }: { onClose: () => void }) {
           <div>
             <h2 id="cube-input-title">Input your cube</h2>
             <p className="cube-input-sub">
-              Pick a colour, then click the stickers on the cube. Drag to spin it, or
-              use the buttons below to jump to a side. The six centres are already
-              set — on a real cube they never move, so they're your compass.
+              Pick a colour, then tap the stickers to match your cube. Drag to spin it,
+              or jump to a side below.
             </p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
@@ -192,8 +191,9 @@ export default function CubeInput({ onClose }: { onClose: () => void }) {
             </div>
 
             <p className="paint-tip">
-              Tip: hold your cube with <b>white up</b> and <b>green facing you</b> — then
-              what you see matches what's on screen.
+              The six centres are already filled in — on a real cube they never move, so
+              they are your compass. Hold your cube with <b>white up</b> and{' '}
+              <b>green facing you</b> and it will match the screen.
             </p>
           </div>
         </div>

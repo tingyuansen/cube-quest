@@ -95,7 +95,7 @@ kbd {
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 430px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, clamp(300px, 32vw, 430px));
   /* minmax(0, 1fr) on the row too: without it the row auto-sizes to the
      side column's content and pushes everything below the viewport */
   grid-template-rows: minmax(0, 1fr);
@@ -284,6 +284,20 @@ button {
   background: rgba(139, 92, 246, 0.3);
   border-color: rgba(139, 92, 246, 0.55);
 }
+/* the hint a stuck child reaches for: visible before it is chosen, unmistakable
+   once it is */
+.hint-btn-show {
+  color: #9be8f7;
+  border-color: rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.1);
+}
+.hint-btn-show:hover { color: #fff; background: rgba(34, 211, 238, 0.2); }
+.hint-btn-show.active {
+  color: #04222a;
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
+}
 
 .phase-title { display: flex; flex-direction: column; gap: 3px; }
 .phase-stage {
@@ -392,50 +406,6 @@ button {
 .footer { flex: none; padding: 4px 4px 0; color: var(--text-dim); font-size: 13.5px; }
 .footer p { margin: 0; }
 
-/* ---------------- responsive ---------------- */
-@media (max-width: 960px) {
-  /* narrow screens stack the columns, so the page scrolls as a whole and the
-     panels are free to grow */
-  body { overflow: auto; }
-  .app { height: auto; min-height: 100%; padding-bottom: 24px; }
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
-  }
-  .cube-stage { min-height: min(62vh, 88vw); }
-  .side-col { overflow: visible; padding-right: 0; }
-}
-
-@media (max-width: 560px) {
-  body { font-size: 16px; }
-  .app { padding: 12px 14px 20px; gap: 10px; }
-  .brand { gap: 10px; }
-  .brand-logo { font-size: 27px; }
-  .brand h1 { font-size: 21px; }
-  .tagline { font-size: 13px; }
-  .topbar { gap: 10px; }
-  .topbar-actions {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .topbar-actions > * {
-    width: 100%;
-    padding: 9px 8px;
-    font-size: 14px;
-    white-space: nowrap;
-  }
-  .cube-stage { min-height: min(48vh, 96vw); }
-  .movepad-row { gap: 6px; }
-  .move-btn { min-width: 0; flex: 1 1 auto; height: 44px; font-size: 14px; padding: 0 8px; }
-  .move-btn.prime { flex: 0 0 auto; min-width: 34px; padding: 0 6px; font-size: 17px; }
-  .movepad-face { flex: 1 1 calc(50% - 6px); }
-  .coach-panel, .lesson-panel, .finder { padding: 15px; }
-  .phase-name { font-size: 21px; }
-  .footer { font-size: 12.5px; }
-}
-
 /* WebGL fallback */
 .webgl-fallback {
   height: 100%;
@@ -451,6 +421,71 @@ button {
 }
 .webgl-fallback p { margin: 0; }
 .webgl-fallback p:first-child { font-size: 40px; }
+
+/* ---------------- the next turn, shown on the cube frame ---------------- */
+/* On a phone the coach panel sits below the cube. Putting the turn (and the
+   button that plays it) on the cube itself means a child never has to scroll
+   away from the thing they are watching. */
+.next-turn {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: 10px 12px 10px 16px;
+  border-radius: 999px;
+  background: rgba(10, 10, 20, 0.86);
+  border: 1px solid rgba(34, 211, 238, 0.5);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 22px rgba(34, 211, 238, 0.18);
+  backdrop-filter: blur(10px);
+  animation: fadein 0.25s ease;
+}
+.next-turn-arrow {
+  font-size: 30px;
+  line-height: 1;
+  color: var(--accent-2);
+  flex: none;
+  animation: nudge 1.8s ease-in-out infinite;
+}
+@keyframes nudge {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(18deg); }
+}
+.next-turn-text {
+  /* min-width:0 so the label can shrink instead of collapsing into a
+     one-word-per-line column when the stage is narrow */
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.3;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+}
+.next-turn-main {
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.next-turn-text b { color: var(--accent-2); text-transform: capitalize; }
+.next-turn-dir { font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+.next-turn-go {
+  flex: none;
+  background: var(--grad);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.45);
+}
+.next-turn-go:hover { transform: translateY(-1px); }
+/* the badge owns the bottom of the stage while it is up */
+.cube-stage:has(.next-turn) .cube-tip { display: none; }
 
 /* ---------------- view controls & cube tips ---------------- */
 .view-controls {
@@ -577,6 +612,9 @@ button {
   grid-template-columns: minmax(0, 1fr) 260px;
   gap: 22px;
   margin: 18px 0;
+  /* this must scroll. Without it the content simply overflows its box and
+     paints over the footer — which is exactly what it did on a phone. */
+  overflow-y: auto;
   min-height: 0;
   flex: 1 1 auto;
 }
@@ -704,7 +742,7 @@ button {
 .cube-input-status.error { color: var(--danger); font-weight: 600; }
 
 @media (max-width: 860px) {
-  .cube-input-body { grid-template-columns: minmax(0, 1fr); }
+  .cube-input-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .paint-stage { min-height: 300px; }
   .paint-side { flex-direction: row; flex-wrap: wrap; gap: 16px; overflow: visible; }
   .paint-group { flex: 1 1 220px; }
@@ -712,4 +750,133 @@ button {
   .paint-tip { flex: 1 1 100%; }
   .cube-input-foot { justify-content: stretch; }
   .cube-input-actions { flex: 1; justify-content: flex-end; }
+}
+
+/* On a phone the modal takes the whole screen: there is no room to waste on a
+   backdrop, and the action buttons must stay reachable without hunting. */
+@media (max-width: 620px) {
+  .modal-backdrop { padding: 0; }
+  .cube-input {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding: 14px 14px 0;
+  }
+  .cube-input-head h2 { font-size: 20px; }
+  .cube-input-sub { font-size: 14px; }
+  .cube-input-body { margin: 12px 0; }
+  .paint-stage { min-height: 38vh; }
+  /* nowrap matters: a wrapping COLUMN flexbox spills leftover items into a
+     second column, which is how the tip ended up beside the palette, clipped */
+  .paint-side { flex-direction: column; flex-wrap: nowrap; gap: 14px; }
+  .paint-group { flex: none; }
+  .paint-tip { flex: none; }
+  .face-tour { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .palette-swatch { height: 42px; }
+  .cube-input-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    /* full-bleed so it reads as a bar, and clear of the home indicator */
+    margin: 0 -14px;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: #10101c;
+  }
+  .cube-input-status { text-align: center; }
+  .cube-input-actions > * { flex: 1 1 auto; }
+  .cube-input-actions .primary-btn { flex: 1 1 100%; order: -1; }
+}
+
+/* ---------------------------------------------------------------------------
+   Responsive rules — LAST ON PURPOSE.
+   These override component rules above, and CSS resolves equal specificity by
+   source order, so a media query placed before the rule it targets silently
+   does nothing. Keep every media query in this section, at the bottom.
+--------------------------------------------------------------------------- */
+@media (max-width: 960px) and (orientation: portrait), (max-width: 700px) {
+  /* narrow screens stack the columns, so the page scrolls as a whole and the
+     panels are free to grow */
+  body { overflow: auto; }
+  .app { height: auto; min-height: 100%; padding-bottom: 24px; }
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .cube-stage { min-height: min(62vh, 88vw); }
+  .side-col { overflow: visible; padding-right: 0; }
+}
+
+/* very little height to work with: drop the keyboard hints and tighten the
+   header so the cube and the coach get the room */
+@media (max-height: 520px) and (orientation: landscape) {
+  .app { padding: 10px 16px 10px; gap: 8px; }
+  .footer { display: none; }
+  .brand-logo { font-size: 24px; }
+  .brand h1 { font-size: 19px; }
+  .tagline { display: none; }
+  .topbar-actions > * { padding: 7px 11px; font-size: 14px; }
+  .demo-btn { min-width: 0; }
+  .cube-stage { min-height: 0; }
+  /* one row of faces, so the cube keeps the height instead of the buttons */
+  .movepad-row { gap: 6px; flex-wrap: nowrap; }
+  .movepad-face { flex: 1 1 0; min-width: 0; }
+  .move-btn { height: 40px; min-width: 0; flex: 1 1 auto; padding: 0 6px; font-size: 13px; }
+  .move-btn.prime { flex: 0 0 auto; min-width: 28px; padding: 0 4px; font-size: 15px; }
+  .movepad-hint { font-size: 13px; }
+  /* the coach badge on one line, the three hints on their own beneath it —
+     crammed onto a single row the last one gets clipped */
+  .coach-head { flex-wrap: wrap; gap: 8px; }
+  .hint-row { width: 100%; }
+  .hint-btn { flex: 1 1 0; padding: 7px 6px; font-size: 13px; white-space: nowrap; }
+  .cube-tip { display: none; }
+  .coach-panel, .lesson-panel, .finder { padding: 14px; }
+  .phase-name { font-size: 20px; }
+  .instruction { font-size: 17px; }
+}
+
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .app { padding: 12px 14px 20px; gap: 10px; }
+  .brand { gap: 10px; }
+  .brand-logo { font-size: 27px; }
+  .brand h1 { font-size: 21px; }
+  .tagline { font-size: 13px; }
+  .topbar { gap: 10px; }
+  .topbar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .topbar-actions > * {
+    width: 100%;
+    padding: 9px 8px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .cube-stage { min-height: min(48vh, 96vw); }
+  .movepad-row { gap: 6px; }
+  .move-btn { min-width: 0; flex: 1 1 auto; height: 44px; font-size: 14px; padding: 0 8px; }
+  .move-btn.prime { flex: 0 0 auto; min-width: 34px; padding: 0 6px; font-size: 17px; }
+  .movepad-face { flex: 1 1 calc(50% - 6px); }
+  .coach-panel, .lesson-panel, .finder { padding: 15px; }
+  .phase-name { font-size: 21px; }
+  .footer { font-size: 12.5px; }
+}
+
+/* a narrow stage gets a full-width bar rather than a pill that has to wrap */
+@media (max-width: 700px), (max-height: 520px) and (orientation: landscape) {
+  .next-turn {
+    left: 10px;
+    right: 10px;
+    transform: none;
+    max-width: none;
+    border-radius: 14px;
+    gap: 10px;
+    padding: 9px 10px 9px 12px;
+  }
+  .next-turn-arrow { font-size: 25px; }
+  .next-turn-main { font-size: 16px; }
+  .next-turn-go { padding: 9px 14px; font-size: 14.5px; }
 }

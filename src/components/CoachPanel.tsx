@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { useCubeStore, toQuarterTurns } from '../store';
+import { useCubeStore } from '../store';
+import { useNextTurn } from '../nextTurn';
 import { useView } from '../store';
 import { getViewerState, subscribeViewer, translateToViewer, describeMoveViewer, faceWord } from '../viewer';
 import { centerColorOf } from '../lib/cube/phases';
@@ -39,18 +40,7 @@ export default function CoachPanel() {
 
   const phase = step?.phase;
 
-  // the multi-move suggestion being stepped through (one move at a time):
-  // pendingSeq is the full sequence; pendingIndex is the next move to apply
-  const pendingSeq = useCubeStore((s) => s.pendingSeq);
-  const pendingIndex = useCubeStore((s) => s.pendingIndex);
-
-  const inPending = pendingSeq && pendingIndex < pendingSeq.length;
-  // quarter turns, matching what "do it" will actually play (see toQuarterTurns)
-  const currentMove = inPending
-    ? pendingSeq![pendingIndex]
-    : step?.next && 'seq' in step.next
-      ? toQuarterTurns(step.next.seq)[0] ?? null
-      : null;
+  const nextTurn = useNextTurn();
 
   // the color of the face currently facing the viewer
   const frontColor = centerColorOf(view, viewer.front);
@@ -65,7 +55,11 @@ export default function CoachPanel() {
           {['Why?', 'What now?', 'Show me'].map((label, i) => (
             <button
               key={label}
-              className={`hint-btn${hintLevel === i + 1 ? ' active' : ''}`}
+              // "Show me" is the one a stuck child wants, so it is styled to
+              // stand out even before it is chosen
+              className={`hint-btn${hintLevel === i + 1 ? ' active' : ''}${
+                i === 2 ? ' hint-btn-show' : ''
+              }`}
               onClick={() => setHintLevel(i + 1)}
               title={
                 ['Tell me why it works', 'Tell me what to do now', 'Show me the exact turn'][i]
@@ -123,10 +117,9 @@ export default function CoachPanel() {
             {hintLevel >= 2 && (
               <p className="specific">💡 {translateToViewer(phase.specific(view, step!.ctx))}</p>
             )}
-            {hintLevel >= 3 && currentMove && (
+            {hintLevel >= 3 && nextTurn && (
               <p className="move-note">
-                ➡️ <b>{currentMove.replace(/[UDFBRL]/g, (c) => faceWord(c as never))}</b> —{' '}
-                {describeMoveViewer(currentMove)}
+                ➡️ <b>{nextTurn.word}</b> — {describeMoveViewer(nextTurn.move)}
               </p>
             )}
           </div>

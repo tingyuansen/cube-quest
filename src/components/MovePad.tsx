@@ -1,5 +1,6 @@
-import { useMemo, useSyncExternalStore } from 'react';
-import { useCubeStore, toQuarterTurns } from '../store';
+import { useSyncExternalStore } from 'react';
+import { useCubeStore } from '../store';
+import { useNextTurn } from '../nextTurn';
 import { getViewerState, subscribeViewer, describeMoveViewer } from '../viewer';
 import type { FaceName } from '../viewer';
 
@@ -19,23 +20,9 @@ export default function MovePad() {
   // stays playable so you can explore from solved
   const frozen = useCubeStore((s) => s.solved && s.earnedSolve);
   const lastMove = useCubeStore((s) => s.lastMove);
-  const step = useCubeStore((s) => s.step);
-  const pendingSeq = useCubeStore((s) => s.pendingSeq);
-  const pendingIndex = useCubeStore((s) => s.pendingIndex);
-
-  // the exact move the coach wants next: the pending step, or the first of the
-  // freshly suggested sequence. Matching the full move (not just the face)
-  // means the ↺ button lights up when the suggestion is a prime turn.
-  const suggested = useMemo(() => {
-    const m =
-      pendingSeq && pendingIndex < pendingSeq.length
-        ? pendingSeq[pendingIndex]
-        : step?.next && 'seq' in step.next
-          ? toQuarterTurns(step.next.seq)[0] ?? null
-          : null;
-    if (!m || !'UDFBRL'.includes(m[0])) return null;
-    return m;
-  }, [step, pendingSeq, pendingIndex]);
+  // matching the full move (not just the face) means the ↺ button lights up
+  // when the coach wants an anti-clockwise turn
+  const suggested = useNextTurn()?.move ?? null;
 
   return (
     <div className="movepad">
