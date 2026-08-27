@@ -1,0 +1,185 @@
+// ---------------------------------------------------------------------------
+// The coach must never argue with itself.
+//
+// coach.test.ts drives the coach by applying each suggestion in one go. The app
+// does not: it plays a plan one turn at a time and re-analyzes after every
+// single turn. That gap hid a family of bugs where the coach suggested a turn
+// and then, looking at the half-finished state, suggested undoing it — forever.
+// These tests drive the coach exactly the way the app does.
+// ---------------------------------------------------------------------------
+import { describe, expect, it } from 'vitest';
+import { applyAlg, randomScramble, solvedState, stateHash } from './engine';
+import { analyze, cubeSolved, STAGE_SOLVED, STAGE_ORDER } from './phases';
+import type { StageId } from './phases';
+import { applyUserMove, frameState, rotateFrame, IDENTITY_FRAME } from './frame';
+
+const ROTATIONS = new Set(['x2', 'y2', 'y', "y'"]);
+const inverseOf = (m: string) => (m.endsWith("'") ? m[0] : m.endsWith('2') ? m : `${m}'`);
+
+interface Run {
+  turns: number;
+  solved: boolean;
+  /** turns immediately undone by the very next turn */
+  undoPairs: string[];
+  /** how often the cube came back to a position it had already been in */
+  revisits: number;
+  stoppedAt: string;
+}
+
+/**
+ * Play a scramble exactly as the app does: commit to the coach's plan, play it
+ * one turn at a time, re-analyze when it runs out. `interfereEvery` simulates a
+ * learner turning a face of their own accord now and then, which throws the
+ * plan away and forces the coach to re-think from a state it did not choose.
+ */
+function play(scramble: string, interfereEvery = 0, budget = 700): Run {
+  let physical = applyAlg(solvedState(), scramble);
+  let frame = IDENTITY_FRAME;
+  let flipped = false;
+  const completed = new Set<StageId>();
+  const history: string[] = [];
+  const seen = new Set<string>();
+  let plan: string[] | null = null;
+  let planIndex = 0;
+  let phaseId: string | undefined;
+  const undoPairs: string[] = [];
+  let revisits = 0;
+  let stoppedAt = 'budget';
+  let justInterfered = false;
+
+  for (let guard = 0; guard < budget; guard++) {
+    const view = frameState(physical, frame);
+    if (cubeSolved(view)) {
+      stoppedAt = 'solved';
+      break;
+    }
+
+    let move: string | null = null;
+    const interfere =
+      interfereEvery > 0 && history.length > 0 && history.length % interfereEvery === 0;
+    if (interfere && !justInterfered) {
+      justInterfered = true;
+      const faces = ['U', 'D', 'F', 'B', 'R', 'L'];
+      move = `${faces[history.length % 6]}${history.length % 3 === 0 ? "'" : ''}`;
+      plan = null;
+      planIndex = 0;
+      phaseId = undefined;
+    } else {
+      justInterfered = false;
+      if (plan && planIndex < plan.length) {
+        move = plan[planIndex++];
+      } else {
+        plan = null;
+        planIndex = 0;
+        const step = analyze(view, flipped, completed, phaseId);
+        if (!step) {
+          stoppedAt = 'no-step';
+          break;
+        }
+        if (!step.next) {
+          stoppedAt = `no-move:${step.stage}/${step.phase.id}`;
+          break;
+        }
+        phaseId = step.phase.id;
+        const curIdx = STAGE_ORDER.indexOf(step.stage);
+        for (const id of STAGE_ORDER) {
+          if (id === 'daisy' || id === 'flip') continue;
+          if (STAGE_ORDER.indexOf(id) < curIdx && STAGE_SOLVED[id](view)) completed.add(id);
+        }
+        if ('rotation' in step.next) {
+          move = step.next.rotation;
+        } else {
+          plan = step.next.seq;
+          planIndex = 1;
+          move = plan[0];
+        }
+      }
+    }
+    if (!move) {
+      stoppedAt = 'empty-plan';
+      break;
+    }
+
+    const prev = history[history.length - 1];
+    if (prev && !ROTATIONS.has(move) && !ROTATIONS.has(prev) && move === inverseOf(prev)) {
+      undoPairs.push(`${prev} then ${move}`);
+    }
+
+    if (ROTATIONS.has(move)) {
+      frame = rotateFrame(frame, move);
+      if (move === 'x2') flipped = !flipped;
+    } else {
+      physical = applyUserMove(physical, frame, move);
+    }
+    history.push(move);
+
+    const key = `${stateHash(frameState(physical, frame))}|${flipped}`;
+    if (seen.has(key)) revisits++;
+    else seen.add(key);
+  }
+
+  return {
+    turns: history.filter((m) => !ROTATIONS.has(m)).length,
+    solved: cubeSolved(frameState(physical, frame)),
+    undoPairs,
+    revisits,
+    stoppedAt,
+  };
+}
+
+describe('the coach does not argue with itself', () => {
+  const TRIALS = 25;
+
+  it('solves every scramble when its plans are followed', () => {
+    const failures: string[] = [];
+    for (let i = 0; i < TRIALS; i++) {
+      const scramble = randomScramble().join(' ');
+      const run = play(scramble);
+      if (!run.solved) failures.push(`${scramble} -> stopped at ${run.stoppedAt} after ${run.turns} turns`);
+    }
+    expect(failures).toEqual([]);
+  }, 120_000);
+
+  it('never suggests a turn and then immediately undoes it', () => {
+    // A handful at plan boundaries is tolerable; the bug this guards against
+    // produced hundreds, and never terminated.
+    const offenders: string[] = [];
+    let total = 0;
+    for (let i = 0; i < TRIALS; i++) {
+      const run = play(randomScramble().join(' '));
+      total += run.undoPairs.length;
+      if (run.undoPairs.length > 3) offenders.push(run.undoPairs.join(', '));
+    }
+    expect(offenders).toEqual([]);
+    expect(total).toBeLessThanOrEqual(TRIALS); // at most ~1 per solve on average
+  }, 120_000);
+
+  it('does not wander back through positions it has already been in', () => {
+    let revisits = 0;
+    for (let i = 0; i < TRIALS; i++) revisits += play(randomScramble().join(' ')).revisits;
+    expect(revisits).toBeLessThanOrEqual(TRIALS * 2);
+  }, 120_000);
+
+  it('solves in a sane number of turns', () => {
+    let total = 0;
+    let worst = 0;
+    for (let i = 0; i < TRIALS; i++) {
+      const run = play(randomScramble().join(' '));
+      total += run.turns;
+      worst = Math.max(worst, run.turns);
+    }
+    // layer-by-layer is normally 100-150 turns; this catches the coach
+    // silently regressing into taking the scenic route
+    expect(total / TRIALS).toBeLessThan(200);
+    expect(worst).toBeLessThan(280);
+  }, 120_000);
+
+  it('keeps making progress after the learner turns a face of their own', () => {
+    // Not a promise to finish — a learner who keeps interrupting can outpace
+    // any repair — but the coach must never lock up or run out of ideas.
+    for (let i = 0; i < TRIALS; i++) {
+      const run = play(randomScramble().join(' '), 40, 400);
+      expect(run.stoppedAt === 'solved' || run.stoppedAt === 'budget').toBe(true);
+    }
+  }, 180_000);
+});

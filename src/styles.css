@@ -1,0 +1,715 @@
+/* ---------------------------------------------------------------------------
+   Cube Quest — dark sleek theme
+--------------------------------------------------------------------------- */
+:root {
+  --bg: #07070d;
+  --bg-2: #0c0c16;
+  --panel: rgba(255, 255, 255, 0.045);
+  --panel-border: rgba(255, 255, 255, 0.09);
+  --text: #e8e9f2;
+  --text-dim: #9a9cb0;
+  --accent: #8b5cf6;
+  --accent-2: #22d3ee;
+  --grad: linear-gradient(135deg, #8b5cf6, #22d3ee);
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --net-empty: #26263a;
+  --radius: 14px;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font);
+  color: var(--text);
+  font-size: 18px;
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(139, 92, 246, 0.14), transparent 60%),
+    radial-gradient(1000px 500px at 90% 0%, rgba(34, 211, 238, 0.1), transparent 55%),
+    var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* keeps a space between a leading emoji and its label when the surrounding
+   whitespace collapses */
+.btn-icon { margin-right: 3px; font-style: normal; }
+
+kbd {
+  font-family: var(--font);
+  font-size: 12.5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim);
+}
+
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------------- layout ---------------- */
+.app {
+  /* the shell owns the viewport: the cube stage and the side column each
+     scroll (or shrink) inside it, so the move pad and footer never fall
+     below the fold */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px 22px 14px;
+  gap: 12px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 4px;
+  flex: none;
+  flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand-logo { font-size: 34px; filter: drop-shadow(0 4px 14px rgba(139, 92, 246, 0.5)); }
+.brand h1 {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: 0.4px;
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.tagline { margin: 2px 0 0; color: var(--text-dim); font-size: 15px; }
+.topbar-actions { display: flex; gap: 10px; align-items: center; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 430px);
+  /* minmax(0, 1fr) on the row too: without it the row auto-sizes to the
+     side column's content and pushes everything below the viewport */
+  grid-template-rows: minmax(0, 1fr);
+  gap: 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.cube-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.cube-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 300px;
+  overflow: hidden;
+}
+.cube-stage canvas { display: block; }
+.cube-overlay {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.solved-badge {
+  background: var(--grad);
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  box-shadow: 0 6px 24px rgba(139, 92, 246, 0.55);
+  animation: pop 0.45s ease;
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+.side-col::-webkit-scrollbar { width: 8px; }
+.side-col::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+}
+.side-col::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------------- focus ---------------- */
+:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+/* pointer users never see the ring; keyboard users always do */
+button:focus:not(:focus-visible) { outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------------- buttons ---------------- */
+button {
+  font-family: var(--font);
+  font-size: 15.5px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border-radius: 9px;
+}
+.primary-btn {
+  background: var(--grad);
+  color: #fff;
+  font-weight: 700;
+  font-size: 16.5px;
+  padding: 12px 22px;
+  box-shadow: 0 4px 18px rgba(139, 92, 246, 0.35);
+}
+.primary-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(139, 92, 246, 0.5); }
+.primary-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.ghost-btn {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  padding: 9px 14px;
+  border: 1px solid var(--panel-border);
+}
+.ghost-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.ghost-btn:disabled { opacity: 0.45; cursor: default; }
+.ghost-btn.active { background: rgba(139, 92, 246, 0.22); border-color: rgba(139, 92, 246, 0.5); }
+.demo-btn {
+  background: rgba(34, 211, 238, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  color: #9be8f7;
+  padding: 9px 14px;
+  font-weight: 600;
+}
+.demo-btn:hover { background: rgba(34, 211, 238, 0.22); }
+.demo-btn.on { background: rgba(34, 211, 238, 0.3); }
+/* the label swaps between "Watch demo" and "Stop demo" — reserve the wider of
+   the two so the toolbar never shifts when the demo starts */
+.demo-btn { min-width: 176px; }
+
+/* ---------------- move pad ---------------- */
+.movepad { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.movepad-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.movepad-face {
+  display: flex;
+  gap: 2px;
+  border-radius: 12px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.move-btn.prime {
+  min-width: 40px;
+  padding: 0 8px;
+  font-size: 19px;
+  line-height: 1;
+  color: var(--text-dim);
+}
+.move-btn.prime:hover:not(:disabled) { color: var(--text); }
+.move-btn {
+  min-width: 84px;
+  height: 54px;
+  padding: 0 14px;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+  border-radius: 10px;
+}
+.move-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.13); transform: translateY(-1px); }
+.move-btn:disabled { opacity: 0.4; cursor: default; }
+.move-btn.suggested {
+  border-color: var(--accent-2);
+  background: rgba(34, 211, 238, 0.18);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.35);
+  animation: pulse 1.6s infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(34, 211, 238, 0.25); }
+  50% { box-shadow: 0 0 18px rgba(34, 211, 238, 0.6); }
+}
+.movepad-hint { text-align: center; color: var(--text-dim); font-size: 15px; min-height: 20px; }
+
+/* ---------------- coach panel ---------------- */
+.coach-panel { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.coach-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.coach-badge {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--accent-2);
+}
+.hint-row { display: flex; gap: 6px; }
+.hint-btn {
+  padding: 9px 15px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+}
+.hint-btn:hover { color: var(--text); }
+.hint-btn.active {
+  color: #fff;
+  background: rgba(139, 92, 246, 0.3);
+  border-color: rgba(139, 92, 246, 0.55);
+}
+
+.phase-title { display: flex; flex-direction: column; gap: 3px; }
+.phase-stage {
+  font-size: 13px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 700;
+}
+.phase-name { font-size: 26px; font-weight: 700; line-height: 1.25; }
+
+.coach-message { display: flex; flex-direction: column; gap: 8px; }
+.instruction { margin: 0; font-size: 19.5px; line-height: 1.7; }
+.concept { font-size: 16.5px; color: var(--text-dim); line-height: 1.7; }
+.concept summary { cursor: pointer; color: var(--accent-2); font-weight: 600; font-size: 16px; padding: 2px 0; }
+.concept p { margin: 6px 0 0; }
+.specific { margin: 0; font-size: 17.5px; color: #c9cbe0; line-height: 1.7; }
+.move-note {
+  margin: 0;
+  font-size: 17.5px;
+  color: var(--ok);
+  background: rgba(52, 211, 153, 0.08);
+  border-left: 3px solid var(--ok);
+  padding: 8px 12px;
+  border-radius: 6px;
+  line-height: 1.5;
+}
+
+.coach-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.solved-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.solved-title {
+  font-size: 26px;
+  font-weight: 800;
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.solved-card p { margin: 0; color: var(--text-dim); line-height: 1.7; font-size: 17.5px; }
+
+.toast {
+  font-size: 16.5px;
+  color: #ffe3b0;
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  padding: 9px 12px;
+  border-radius: 9px;
+  line-height: 1.45;
+  animation: fadein 0.3s ease;
+}
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+
+/* ---------------- lesson panel ---------------- */
+.lesson-panel { padding: 18px; }
+.lesson-panel h3 { margin: 0 0 4px; font-size: 20px; }
+.lesson-sub { margin: 0 0 12px; color: var(--text-dim); font-size: 15.5px; line-height: 1.55; }
+.stage-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.stage-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: 17px;
+  color: var(--text-dim);
+}
+.stage-item.active {
+  background: rgba(139, 92, 246, 0.16);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.4);
+}
+.stage-item.done { color: var(--text); }
+.stage-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  flex: none;
+}
+.stage-item.done .stage-dot { background: var(--ok); box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
+.stage-item.active .stage-dot { background: var(--accent-2); box-shadow: 0 0 8px rgba(34, 211, 238, 0.8); }
+.stage-name { flex: 1; }
+.stage-check { color: var(--ok); font-weight: 700; }
+.stage-now {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--accent-2);
+  text-transform: uppercase;
+}
+.lesson-tip { margin: 14px 0 0; font-size: 15px; color: var(--text-dim); line-height: 1.6; }
+
+/* ---------------- piece finder ---------------- */
+.finder-toggle { display: flex; flex-direction: column; gap: 10px; }
+.finder { padding: 16px; }
+.finder-head { display: flex; justify-content: space-between; align-items: center; }
+.finder-badge { font-weight: 700; font-size: 15px; color: var(--warn); }
+.finder-score { font-size: 14px; color: var(--text-dim); }
+.finder-prompt { font-size: 17.5px; line-height: 1.6; margin: 12px 0 4px; }
+.finder-hint { color: var(--text-dim); font-size: 12.5px; }
+.finder-msg { font-size: 16.5px; color: var(--ok); margin: 8px 0; }
+.finder-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+/* ---------------- footer ---------------- */
+.footer { flex: none; padding: 4px 4px 0; color: var(--text-dim); font-size: 13.5px; }
+.footer p { margin: 0; }
+
+/* ---------------- responsive ---------------- */
+@media (max-width: 960px) {
+  /* narrow screens stack the columns, so the page scrolls as a whole and the
+     panels are free to grow */
+  body { overflow: auto; }
+  .app { height: auto; min-height: 100%; padding-bottom: 24px; }
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .cube-stage { min-height: 62vh; }
+  .side-col { overflow: visible; padding-right: 0; }
+}
+
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .app { padding: 12px 14px 20px; gap: 10px; }
+  .brand { gap: 10px; }
+  .brand-logo { font-size: 27px; }
+  .brand h1 { font-size: 21px; }
+  .tagline { font-size: 13px; }
+  .topbar { gap: 10px; }
+  .topbar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .topbar-actions > * {
+    width: 100%;
+    padding: 9px 8px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .cube-stage { min-height: 48vh; }
+  .movepad-row { gap: 6px; }
+  .move-btn { min-width: 0; flex: 1 1 auto; height: 44px; font-size: 14px; padding: 0 8px; }
+  .move-btn.prime { flex: 0 0 auto; min-width: 34px; padding: 0 6px; font-size: 17px; }
+  .movepad-face { flex: 1 1 calc(50% - 6px); }
+  .coach-panel, .lesson-panel, .finder { padding: 15px; }
+  .phase-name { font-size: 21px; }
+  .footer { font-size: 12.5px; }
+}
+
+/* WebGL fallback */
+.webgl-fallback {
+  height: 100%;
+  min-height: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 24px;
+}
+.webgl-fallback p { margin: 0; }
+.webgl-fallback p:first-child { font-size: 40px; }
+
+/* ---------------- view controls & cube tips ---------------- */
+.view-controls {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+.view-btn {
+  width: 38px;
+  height: 38px;
+  font-size: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.view-btn:hover { background: rgba(139, 92, 246, 0.3); border-color: rgba(139, 92, 246, 0.6); }
+.cube-tip {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  font-size: 13.5px;
+  color: var(--text-dim);
+  background: rgba(7, 7, 13, 0.55);
+  padding: 5px 10px;
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.last-move { color: var(--text); }
+.last-move b { color: var(--accent-2); }
+
+/* viewer orientation indicator */
+.viewer-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  padding: 8px 12px;
+}
+.viewer-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.25);
+}
+.viewer-indicator b { color: var(--text); text-transform: capitalize; }
+
+/* ---------------- cube input modal ---------------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(4, 4, 10, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fadein 0.18s ease;
+}
+.cube-input {
+  width: min(1080px, 96vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: #10101c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  padding: 22px 26px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+.cube-input-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex: none;
+}
+.cube-input-head h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: 0.2px;
+}
+.cube-input-sub {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--text-dim);
+  max-width: 68ch;
+  line-height: 1.55;
+}
+.cube-input-sub b { color: var(--text); }
+.icon-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+}
+.icon-btn:hover { background: rgba(255, 255, 255, 0.13); color: var(--text); }
+
+.cube-input-body {
+  /* the cube is the input surface, so it gets the room; the controls sit in a
+     fixed-width rail beside it and drop underneath on narrow screens */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 22px;
+  margin: 18px 0;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.paint-stage {
+  position: relative;
+  min-height: 380px;
+  background: var(--bg-2);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.paint-brush {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-dim);
+  background: rgba(7, 7, 13, 0.6);
+  padding: 6px 12px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.paint-brush-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.paint-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  overflow-y: auto;
+}
+.paint-group { display: flex; flex-direction: column; gap: 9px; }
+.paint-group h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.palette { display: flex; gap: 8px; }
+.palette-swatch {
+  /* six swatches must sit on one row inside the 260px rail */
+  flex: 1 1 0;
+  min-width: 0;
+  height: 36px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+.palette-swatch:hover { transform: scale(1.08); }
+.palette-swatch.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.55);
+}
+
+.face-tour { display: flex; flex-direction: column; gap: 5px; }
+.face-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+  font-size: 14.5px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid transparent;
+  text-align: left;
+}
+.face-btn:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); }
+.face-btn.active {
+  color: var(--text);
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.5);
+}
+.face-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  flex: none;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.face-name { flex: 1; }
+/* the count of stickers still unpainted on that side — the whole reason the
+   rail exists is so you can see, at a glance, what you have not done yet */
+.face-left {
+  font-size: 12.5px;
+  font-weight: 700;
+  min-width: 18px;
+  text-align: right;
+  color: var(--warn);
+}
+.face-btn.complete .face-left { color: var(--ok); }
+
+.paint-tip {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.paint-tip b { color: var(--text); }
+
+.cube-input-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--panel-border);
+}
+.cube-input-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.cube-input-status { font-size: 15px; color: var(--text-dim); }
+.cube-input-status.error { color: var(--danger); font-weight: 600; }
+
+@media (max-width: 860px) {
+  .cube-input-body { grid-template-columns: minmax(0, 1fr); }
+  .paint-stage { min-height: 300px; }
+  .paint-side { flex-direction: row; flex-wrap: wrap; gap: 16px; overflow: visible; }
+  .paint-group { flex: 1 1 220px; }
+  .face-tour { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .paint-tip { flex: 1 1 100%; }
+  .cube-input-foot { justify-content: stretch; }
+  .cube-input-actions { flex: 1; justify-content: flex-end; }
+}
