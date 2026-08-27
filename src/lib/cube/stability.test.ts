@@ -12,12 +12,40 @@ import { applyAlg, randomScramble, solvedState, stateHash } from './engine';
 import { analyze, cubeSolved, STAGE_SOLVED, STAGE_ORDER } from './phases';
 import type { StageId } from './phases';
 import { applyUserMove, frameState, rotateFrame, IDENTITY_FRAME } from './frame';
+import { toQuarterTurns } from '../../store';
 
 const ROTATIONS = new Set(['x2', 'y2', 'y', "y'"]);
 const inverseOf = (m: string) => (m.endsWith("'") ? m[0] : m.endsWith('2') ? m : `${m}'`);
+const quarters = (m: string) => (m.endsWith('2') ? 2 : m.endsWith("'") ? 3 : 1);
+
+/**
+ * Quarter turns spent on runs of the same side that did not need them.
+ *
+ * Turning one side four times clockwise gets you nowhere, and three times gets
+ * you where one turn the other way would have. Neither shows up as a turn
+ * followed by its own inverse, which is why an earlier check missed them
+ * entirely: the waste sat at the SEAM between two plans, where `simplifyMoves`
+ * — which only ever sees inside one plan — could not reach.
+ */
+function wastedTurns(history: string[]): number {
+  const turns = history.filter((m) => !ROTATIONS.has(m));
+  let wasted = 0;
+  for (let i = 0; i < turns.length; ) {
+    let j = i;
+    while (j + 1 < turns.length && turns[j + 1][0] === turns[i][0]) j++;
+    const run = turns.slice(i, j + 1);
+    const net = run.reduce((a, m) => (a + quarters(m)) % 4, 0);
+    const needed = net === 0 ? 0 : net === 2 ? 2 : 1;
+    wasted += Math.max(0, run.length - needed);
+    i = j + 1;
+  }
+  return wasted;
+}
 
 interface Run {
   turns: number;
+  /** quarter turns spent on same-side runs that achieved nothing */
+  wasted: number;
   solved: boolean;
   /** turns immediately undone by the very next turn */
   undoPairs: string[];
@@ -89,7 +117,7 @@ function play(scramble: string, interfereEvery = 0, budget = 700): Run {
         if ('rotation' in step.next) {
           move = step.next.rotation;
         } else {
-          plan = step.next.seq;
+          plan = toQuarterTurns(step.next.seq);
           planIndex = 1;
           move = plan[0];
         }
@@ -120,6 +148,7 @@ function play(scramble: string, interfereEvery = 0, budget = 700): Run {
 
   return {
     turns: history.filter((m) => !ROTATIONS.has(m)).length,
+    wasted: wastedTurns(history),
     solved: cubeSolved(frameState(physical, frame)),
     undoPairs,
     revisits,
@@ -165,6 +194,17 @@ describe('the coach does not argue with itself', () => {
   it('does not wander back through positions it has already been in', () => {
     const revisits = clean.reduce((n, r) => n + r.revisits, 0);
     expect(revisits).toBeLessThanOrEqual(TRIALS * 2);
+  });
+
+  it('does not turn one side round in circles', () => {
+    // Nearly nine tenths of all wasted turning used to come from a single seam:
+    // the daisy dropped an edge by turning a side twice, then fetching the next
+    // edge started by turning that same side again. Planning the fetch and the
+    // drop together let simplifyMoves collapse it.
+    const total = clean.reduce((n, r) => n + r.wasted, 0);
+    const turns = clean.reduce((n, r) => n + r.turns, 0);
+    expect(total / turns).toBeLessThan(0.02); // under 2% of the solve
+    expect(Math.max(...clean.map((r) => r.wasted))).toBeLessThanOrEqual(8);
   });
 
   it('solves in a sane number of turns', () => {

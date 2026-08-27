@@ -145,8 +145,36 @@ run through `simplifyMoves` so glued-together setups and tricks never emit
 
 `stability.test.ts` drives the coach exactly the way the app does — one turn at
 a time, re-analyzing after each — and asserts it always finishes, never undoes
-itself, never revisits positions, and stays under a sane turn budget. Before
-these fixes that harness deadlocked on every scramble.
+itself, never revisits positions, wastes almost no turning, and stays under a
+sane turn budget. Before these fixes that harness deadlocked on every scramble.
+
+### Is it optimal?
+
+Not in the absolute sense, and deliberately not. Any cube can be solved in 20
+moves or fewer, but finding that solution means searching — there is nothing to
+explain and nothing to learn. Layer-by-layer trades length for
+understandability: solve one piece at a time, with tricks that put a piece where
+it belongs and leave everything already finished alone. That costs roughly
+**150 moves** (≈168 quarter turns), which is normal for the method.
+
+What the coach *should* be is optimal **within** the method, and it is measured
+rather than assumed:
+
+- every plan is verified by simulation before it is offered, and among the plans
+  that work, the **shortest wins**
+- every plan is run through `simplifyMoves`, so glued-together setups and tricks
+  never emit `U U'` or `R' R`
+- `stability.test.ts` counts quarter turns spent on runs of one side that
+  achieved nothing (four turns of a side is a full circle; three is one turn the
+  wrong way) and holds it under 2% of the solve
+
+That last check exists because it caught a real problem: `simplifyMoves` only
+ever sees inside a single plan, so waste collected at the **seam** between two
+plans, where nothing was looking. The daisy dropped an edge by turning a side
+twice and then fetched the next edge by turning that same side again — three
+turns where one would do. Nearly nine tenths of all wasted turning in a solve
+came from that one seam. Planning the fetch and the drop as one phase cut waste
+from 4.8% of the solve to 0.8%.
 
 All algorithms are regression-tested (`coach.test.ts`):
 

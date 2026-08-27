@@ -433,72 +433,21 @@ function daisyPhases(s: Uint8Array): PhaseDef[] {
     const pc = readPiece(s, p);
     if (pc.kind === 'edge' && pc.colors.includes('white')) whiteEdges.add(pc.faceKeys);
   }
-  const targets = [...whiteEdges]
-    .filter((k) => {
-      // already dropped (white on D at any D slot)?
-      return !D_EDGE_POSITIONS.some((q) => {
-        const pc = readPiece(s, q);
-        return pc.faceKeys === k && pc.colors[0] === 'white';
-      });
-    })
-    .sort();
+  const targets = [...whiteEdges].filter((k) => !edgeIsDropped(s, k)).sort();
   if (targets.length === 0) return [];
-  // Only the first target's phases are exposed. Offering all four at once let
-  // analyze switch targets after a single move — lifting one white edge often
-  // knocks another off the top, so the coach would swap to that one, undo the
-  // turn, and swap back forever. One target at a time cannot ping-pong.
-  const key = targets[0];
-  return [daisyUpPhase(key), daisyDropPhase(key)];
+  // Only the first target's phase is exposed. Offering all four let analyze
+  // switch targets after a single turn — fetching one white edge often knocks
+  // another off the top, so the coach would swap to that one, undo the turn,
+  // and swap back for ever. One target at a time cannot ping-pong.
+  return [daisyPlacePhase(targets[0])];
 }
 
-function daisyUpPhase(edgeKey: string): PhaseDef {
-  const sideColor = sideColorOf(edgeKey);
-  const label = colorWord(sideColor);
-  const up: PhaseDef = {
-    id: `daisy-up-${edgeKey}`,
-    stage: 'daisy',
-    title: `Find the white and ${label} piece`,
-    instruction: (s, c) => {
-      const at = pieceAt(s, c.targetKey!);
-      return `Look for the little piece that is white on one side and ${label} on the other. It is ${describePos(at)}. Let's bring it to the top with the white side pointing at the sky.`;
-    },
-    concept:
-      'We are making a flower on the bottom of the cube: a yellow middle with four white petals around it. Each white piece goes up to the top first, because from up there it can travel anywhere, and then drops straight down into the flower. It does not matter yet which way the other colours point.',
-    specific: (s, c) => {
-      const at = pieceAt(s, c.targetKey!);
-      if (at.y === 0) return `It is in the middle row, ${describePos(at)}. Turn that side to lift it up.`;
-      if (at.y === -1) return `It is down at the bottom, ${describePos(at)}. Turn that side to bring it up.`;
-      return `It is on top already, but the white is pointing sideways. It needs one more turn so white points at the sky.`;
-    },
-    done: (s, c) => {
-      const at = pieceAt(s, c.targetKey!);
-      return at.y === 1 && whiteFaceAt(s, at) === 'U';
-    },
-    nextMove: (s, c) => {
-      const at = pieceAt(s, c.targetKey!);
-      if (at.y === 1 && whiteFaceAt(s, at) === 'U') return null;
-      const othersUp = [...new Set([...whiteEdgesOf(s)])].filter((k) => k !== c.targetKey && pieceAt(s, k).y === 1 && whiteFaceAt(s, pieceAt(s, k)) === 'U');
-      const res = bfs(
-        s,
-        (t) => {
-          const a2 = pieceAt(t, c.targetKey!);
-          return (
-            a2.y === 1 &&
-            whiteFaceAt(t, a2) === 'U' &&
-            othersUp.every((k) => {
-              const o = pieceAt(t, k);
-              return o.y === 1 && whiteFaceAt(t, o) === 'U';
-            })
-          );
-        },
-        { moveSet: movesAround(at, true), maxDepth: 6, nodeCap: 250_000 },
-      );
-      if (!res) return null;
-      return { seq: res.moves, note: `Bring the white and ${label} piece up to the top.` };
-    },
-  };
-  up.targetKey = edgeKey;
-  return up;
+/** Is this white edge already sitting in the flower (a bottom slot, white out)? */
+function edgeIsDropped(s: Uint8Array, key: string): boolean {
+  return D_EDGE_POSITIONS.some((q) => {
+    const pc = readPiece(s, q);
+    return pc.faceKeys === key && pc.colors[0] === 'white';
+  });
 }
 
 function whiteEdgesOf(s: Uint8Array): string[] {
@@ -526,26 +475,45 @@ function daisyDropTarget(s: Uint8Array, at: Vec3): Vec3 {
   return at;
 }
 
-function daisyDropPhase(edgeKey: string): PhaseDef {
+const isUpWhite = (s: Uint8Array, key: string): boolean => {
+  const at = pieceAt(s, key);
+  return at.y === 1 && whiteFaceAt(s, at) === 'U';
+};
+
+/**
+ * Fetch one white edge and drop it into the flower — as ONE phase.
+ *
+ * These used to be two ("bring it to the top", then "drop it"). Each plan was
+ * tidied on its own, so the seam between them was never cancelled: the drop
+ * ends by turning a side twice, and fetching the NEXT edge would often start by
+ * turning that same side again — three turns of one side where one would do.
+ * Nearly nine tenths of all the wasted turning in a solve came from this one
+ * seam. Planned together, `simplifyMoves` collapses it.
+ */
+function daisyPlacePhase(edgeKey: string): PhaseDef {
   const sideColor = sideColorOf(edgeKey);
   const label = colorWord(sideColor);
-  const drop: PhaseDef = {
-    id: `daisy-drop-${edgeKey}`,
+  const place: PhaseDef = {
+    id: `daisy-place-${edgeKey}`,
     stage: 'daisy',
-    title: `Drop the white and ${label} piece down`,
+    title: `Find the white and ${label} piece`,
     instruction: (s, c) => {
       const at = pieceAt(s, c.targetKey!);
-      const target = daisyDropTarget(s, at);
-      const w = sideWord(facesAt(target)[1]);
-      if (target.x !== at.x || target.z !== at.z) {
-        return `First spin the top so this piece sits over an empty space at the bottom. Then turn the ${w} side twice and it will drop in.`;
+      if (!isUpWhite(s, c.targetKey!)) {
+        return `Look for the little piece that is white on one side and ${label} on the other. It is ${describePos(at)}. We lift it up to the top, then drop it straight down into the flower.`;
       }
-      return `Now turn the ${w} side all the way round — two turns — and watch the piece fall to the bottom.`;
+      const target = daisyDropTarget(s, at);
+      return `It is on top with the white pointing up. Now drop it down into the flower by turning the ${sideWord(facesAt(target)[1])} side twice.`;
     },
     concept:
-      'Turning a side twice swings the piece straight down to the bottom, and the white side ends up underneath. A yellow piece comes up to take its place, which is fine — yellow belongs up here for now. Just make sure the space below is empty first, or you will knock out a piece you already put in.',
+      'We are making a flower on the bottom of the cube: a yellow middle with four white petals around it. Each white piece goes up to the top first, because from up there it can travel anywhere, and then drops straight down into the flower. It does not matter yet which way the other colours point.',
     specific: (s, c) => {
       const at = pieceAt(s, c.targetKey!);
+      if (!isUpWhite(s, c.targetKey!)) {
+        if (at.y === 0) return `It is in the middle row, ${describePos(at)}. Turn that side to lift it up.`;
+        if (at.y === -1) return `It is down at the bottom, ${describePos(at)}. Turn that side to bring it up.`;
+        return `It is on top already, but the white is pointing sideways. It needs one more turn so white points at the sky.`;
+      }
       const target = daisyDropTarget(s, at);
       const w = sideWord(facesAt(target)[1]);
       if (target.x !== at.x || target.z !== at.z) {
@@ -553,26 +521,39 @@ function daisyDropPhase(edgeKey: string): PhaseDef {
       }
       return `White is pointing up and the space below is free. Turn the ${w} side twice and it drops.`;
     },
-    done: (s, c) => {
-      return D_EDGE_POSITIONS.some((q) => {
-        const pc = readPiece(s, q);
-        return pc.faceKeys === c.targetKey && pc.colors[0] === 'white';
-      });
-    },
+    done: (s, c) => edgeIsDropped(s, c.targetKey!),
     nextMove: (s, c) => {
-      const at = pieceAt(s, c.targetKey!);
-      if (at.y !== 1) return null; // handled by the up phase if it comes back
-      const target = daisyDropTarget(s, at);
-      const f = facesAt(target)[1];
+      const key = c.targetKey!;
+      if (edgeIsDropped(s, key)) return null;
       const seq: string[] = [];
+      let t = s;
+
+      // 1. get it to the top with white pointing up, without knocking any petal
+      //    already in the flower back out
+      if (!isUpWhite(s, key)) {
+        const petals = whiteEdgesOf(s).filter((k) => k !== key && edgeIsDropped(s, k));
+        const at0 = pieceAt(s, key);
+        const res = bfs(
+          s,
+          (u) => isUpWhite(u, key) && petals.every((k) => edgeIsDropped(u, k)),
+          { moveSet: movesAround(at0, true), maxDepth: 6, nodeCap: 250_000 },
+        );
+        if (!res) return null;
+        seq.push(...res.moves);
+        t = applyAlg(s, res.moves.join(' '));
+      }
+
+      // 2. and drop it into a free slot, in the same plan so the two cancel
+      const at = pieceAt(t, key);
+      const target = daisyDropTarget(t, at);
       const spin = uTurnToward(at, target);
       if (spin) seq.push(spin);
-      seq.push(`${f}2`);
-      return { seq, note: `The piece drops down to an empty spot at the bottom.` };
+      seq.push(`${facesAt(target)[1]}2`);
+      return { seq, note: `The white and ${label} piece drops into the flower.` };
     },
   };
-  drop.targetKey = edgeKey;
-  return drop;
+  place.targetKey = edgeKey;
+  return place;
 }
 
 function crossPhases(s: Uint8Array): PhaseDef[] {
