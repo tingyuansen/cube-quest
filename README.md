@@ -2,6 +2,8 @@
 
 **Nine little steps to a finished cube.**
 
+### ▶ [Play it here](https://tingyuansen.github.io/cube-quest/)
+
 An interactive web app that teaches the Rubik's Cube by **logic and intuition** —
 not rote memorization. Drag the 3D cube, follow a gentle coach through the
 Layer-by-Layer method, and learn *why* every trick works. Each of the nine
@@ -13,6 +15,9 @@ world's own vocabulary is deliberately absent. The community's name for
 `R U R' U'` is the "sexy move"; here it is **the Twister**. Likewise Sune is
 the **Edge Spinner** and Niklas the **Corner Swapper**. Names live in
 `ALG_NAMES` in `phases.ts`.
+
+Every push to `main` runs the tests and, if they pass, deploys to the page
+above (`.github/workflows/deploy.yml`).
 
 ## Quick start
 
@@ -44,7 +49,9 @@ directory — no domain-root assumption.
 - **Gentle coach** — watches your moves, praises stage completions, and nudges
   kindly when you explore off-path.
 - **Graduated hints** — *Why?* (the idea) → *What now?* (what to do next) →
-  *Show me* (the exact turn).
+  *Show me* (the exact turn). *Show me* puts the turn, and a button that plays
+  it, **on the cube itself** — so on a phone you never scroll away from the
+  thing you are watching.
 - **Viewer-relative language** — the coach says "the front face", meaning the
   face you are actually looking at. Spin the cube and the words follow.
 - **Demo mode** — watch the coach solve the whole cube, one move at a time.
